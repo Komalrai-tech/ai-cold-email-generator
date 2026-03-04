@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Cold Email Generator</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap">
+    <style>
+        /* ══════════════════════════════════════════
+           CSS VARIABLES — swapped by JS per theme
+        ══════════════════════════════════════════ */
+        :root {
+            --bg-from:   #0d0d1a;
+            --bg-to:     #1a0d2e;
+            --accent1:   #7c3aed;
+            --accent2:   #06b6d4;
+            --accent3:   #f472b6;
+            --card-bg:   rgba(255,255,255,0.04);
+            --card-border: rgba(255,255,255,0.08);
+            --text:      #f1f5f9;
+            --text-muted:#94a3b8;
+            --input-bg:  rgba(255,255,255,0.06);
+            --blob1:     #7c3aed;
+            --blob2:     #06b6d4;
+            --blob3:     #f472b6;
+            --transition-speed: 1.4s;
+        }
+
+        /* ── THEMES ── */
+        .theme-aurora {
+            --bg-from: #020617; --bg-to: #0f172a;
+            --accent1: #34d399; --accent2: #818cf8; --accent3: #fb923c;
+            --blob1: #34d399; --blob2: #818cf8; --blob3: #fb923c;
+        }
+        .theme-crimson {
+            --bg-from: #1a0505; --bg-to: #0d0000;
+            --accent1: #ef4444; --accent2: #f97316; --accent3: #fbbf24;
+            --blob1: #ef4444; --blob2: #f97316; --blob3: #fbbf24;
+        }
+        .theme-ocean {
+            --bg-from: #020c1b; --bg-to: #050e1f;
+            --accent1: #0ea5e9; --accent2: #22d3ee; --accent3: #6366f1;
+            --blob1: #0ea5e9; --blob2: #22d3ee; --blob3: #38bdf8;
+        }
+        .theme-forest {
+            --bg-from: #020d07; --bg-to: #051409;
+            --accent1: #22c55e; --accent2: #84cc16; --accent3: #14b8a6;
+            --blob1: #22c55e; --blob2: #84cc16; --blob3: #10b981;
+        }
+        .theme-candy {
+            --bg-from: #1a0a1f; --bg-to: #0f0618;
+            --accent1: #e879f9; --accent2: #f472b6; --accent3: #a78bfa;
+            --blob1: #e879f9; --blob2: #f472b6; --blob3: #a78bfa;
+        }
+
+        /* ══════════════════════════════════════════
+           BASE
+        ══════════════════════════════════════════ */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: linear-gradient(135deg, var(--bg-from) 0%, var(--bg-to) 100%);
+            color: var(--text);
+            min-height: 100vh;
+            transition: background var(--transition-speed) ease,
+                        color var(--transition-speed) ease;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        /* ══════════════════════════════════════════
+           ANIMATED BACKGROUND BLOBS
+        ══════════════════════════════════════════ */
+        .bg-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(90px);
+            opacity: 0.18;
+            transition: background var(--transition-speed) ease;
+        }
+
+        .blob-1 {
+            width: 600px; height: 600px;
+            background: var(--blob1);
+            top: -200px; left: -200px;
+            animation: float1 18s ease-in-out infinite;
+        }
+        .blob-2 {
+            width: 500px; height: 500px;
+            background: var(--blob2);
+            top: 40%; right: -180px;
+            animation: float2 22s ease-in-out infinite;
+        }
+        .blob-3 {
+            width: 400px; height: 400px;
+            background: var(--blob3);
+            bottom: -150px; left: 30%;
+            animation: float3 15s ease-in-out infinite;
+        }
+        .blob-4 {
+            width: 300px; height: 300px;
+            background: var(--blob2);
+            top: 60%; left: 10%;
+            animation: float1 25s ease-in-out infinite reverse;
+            opacity: 0.1;
+        }
+
+        @keyframes float1 {
+            0%,100% { transform: translate(0,0) scale(1); }
+            33%      { transform: translate(60px,-80px) scale(1.08); }
+            66%      { transform: translate(-40px,60px) scale(0.95); }
+        }
+        @keyframes float2 {
+            0%,100% { transform: translate(0,0) scale(1); }
+            40%      { transform: translate(-80px,40px) scale(1.12); }
+            70%      { transform: translate(50px,-60px) scale(0.92); }
+        }
+        @keyframes float3 {
+            0%,100% { transform: translate(0,0) scale(1); }
+            50%      { transform: translate(-60px,-80px) scale(1.1); }
+        }
+
+        /* Grid overlay */
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 60px 60px;
+        }
+
+        /* ══════════════════════════════════════════
+           THEME INDICATOR PILL
+        ══════════════════════════════════════════ */
+        .theme-pill {
+            position: fixed;
+            top: 20px;
+            right: 24px;
+            z-index: 200;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            backdrop-filter: blur(12px);
+            border-radius: 50px;
+            padding: 8px 16px;
+            font-size: 12px;
+            font-family: 'Syne', sans-serif;
+            color: var(--text-muted);
+            transition: all var(--transition-speed) ease;
+        }
+
+        .theme-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--accent1);
+            box-shadow: 0 0 8px var(--accent1);
+            animation: pulse-dot 2s ease-in-out infinite;
+            transition: background var(--transition-speed) ease,
+                        box-shadow var(--transition-speed) ease;
+        }
+
+        @keyframes pulse-dot {
+            0%,100% { transform: scale(1); opacity: 1; }
+            50%      { transform: scale(1.4); opacity: 0.7; }
+        }
+
+        .theme-dots-row {
+            display: flex;
+            gap: 5px;
+        }
+        .theme-swatch {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            opacity: 0.5;
+            transition: all 0.3s;
+        }
+        .theme-swatch.active {
+            opacity: 1;
+            transform: scale(1.5);
+        }
+
+        /* ══════════════════════════════════════════
+           LAYOUT
+        ══════════════════════════════════════════ */
+        .page {
+            position: relative;
+            z-index: 10;
+            max-width: 860px;
+            margin: 0 auto;
+            padding: 50px 24px 80px;
+        }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 48px;
+            animation: fadeDown 0.6s ease both;
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-size: 22px;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent1), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            transition: background var(--transition-speed) ease;
+        }
+
+        .logout-btn {
+            font-family: 'Syne', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 8px 20px;
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            backdrop-filter: blur(10px);
+            transition: all 0.25s;
+        }
+        .logout-btn:hover {
+            color: var(--text);
+            border-color: var(--accent1);
+            box-shadow: 0 0 12px rgba(0,0,0,0.3);
+        }
+
+        /* ── Hero title ── */
+        .hero {
+            text-align: center;
+            margin-bottom: 44px;
+            animation: fadeDown 0.7s 0.1s ease both;
+        }
+
+        .hero h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(28px, 5vw, 46px);
+            font-weight: 800;
+            line-height: 1.15;
+            margin-bottom: 10px;
+        }
+
+        .hero h1 span {
+            background: linear-gradient(135deg, var(--accent1), var(--accent2), var(--accent3));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            transition: background var(--transition-speed) ease;
+        }
+
+        .hero p {
+            color: var(--text-muted);
+            font-size: 15px;
+        }
+
+        /* ── Card ── */
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 36px;
+            backdrop-filter: blur(20px);
+            transition: background var(--transition-speed) ease,
+                        border-color var(--transition-speed) ease;
+            animation: fadeUp 0.7s 0.2s ease both;
+        }
+
+        /* ── Form fields ── */
+        .field { margin-bottom: 22px; }
+
+        .field label {
+            display: block;
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            font-family: 'Syne', sans-serif;
+        }
+
+        .field input,
+        .field select {
+            width: 100%;
+            padding: 13px 16px;
+            background: var(--input-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 12px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s,
+                        background var(--transition-speed) ease;
+        }
+
+        .field input:focus,
+        .field select:focus {
+            border-color: var(--accent1);
+            box-shadow: 0 0 0 3px rgba(124,58,237,0.15);
+        }
+
+        .field select option { background: #1a1a2e; }
+
+        /* ── Generate button ── */
+        .generate-btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, var(--accent1), var(--accent2));
+            color: #fff;
+            font-family: 'Syne', sans-serif;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+            transition: transform 0.2s, box-shadow 0.2s,
+                        background var(--transition-speed) ease;
+        }
+
+        .generate-btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, var(--accent2), var(--accent1));
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .generate-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(0,0,0,0.4); }
+        .generate-btn:hover::before { opacity: 1; }
+        .generate-btn:active { transform: scale(0.98); }
+        .generate-btn span { position: relative; z-index: 1; }
+
+        /* ══════════════════════════════════════════
+           OUTPUT SECTION — fixed & animated
+        ══════════════════════════════════════════ */
+        .output-section {
+            margin-top: 36px;
+            animation: fadeUp 0.5s ease both;
+        }
+
+        .output-label {
+            font-family: 'Syne', sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .output-label::before {
+            content: '';
+            display: inline-block;
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--accent1);
+            box-shadow: 0 0 8px var(--accent1);
+            animation: pulse-dot 2s ease-in-out infinite;
+            transition: background var(--transition-speed) ease,
+                        box-shadow var(--transition-speed) ease;
+        }
+
+        /* The animated glow wrapper around the output box */
+        .output-glow-wrapper {
+            position: relative;
+            border-radius: 18px;
+        }
+
+        /* Rotating gradient border / glow */
+        .output-glow-wrapper::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 20px;
+            background: conic-gradient(
+                from var(--angle, 0deg),
+                var(--accent1),
+                var(--accent2),
+                var(--accent3),
+                var(--accent1)
+            );
+            animation: spin-border 4s linear infinite;
+            z-index: 0;
+            transition: background var(--transition-speed) ease;
+        }
+
+        /* Softer outer glow */
+        .output-glow-wrapper::after {
+            content: '';
+            position: absolute;
+            inset: -12px;
+            border-radius: 26px;
+            background: radial-gradient(ellipse at center,
+                var(--accent1) 0%,
+                var(--accent2) 40%,
+                transparent 70%
+            );
+            opacity: 0.12;
+            filter: blur(20px);
+            z-index: 0;
+            animation: pulse-glow 3s ease-in-out infinite alternate;
+            transition: background var(--transition-speed) ease;
+        }
+
+        @property --angle {
+            syntax: '<angle>';
+            initial-value: 0deg;
+            inherits: false;
+        }
+
+        @keyframes spin-border {
+            to { --angle: 360deg; }
+        }
+
+        @keyframes pulse-glow {
+            from { opacity: 0.08; transform: scale(0.97); }
+            to   { opacity: 0.18; transform: scale(1.02); }
+        }
+
+        /* The actual textarea */
+        .output-box {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 320px;          /* fixed height */
+            resize: none;           /* no resize handle */
+            padding: 20px 22px;
+            background: rgba(10, 10, 20, 0.85);
+            backdrop-filter: blur(16px);
+            border: none;
+            border-radius: 16px;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            line-height: 1.75;
+            outline: none;
+            overflow-y: auto;
+            transition: background var(--transition-speed) ease;
+            scrollbar-width: thin;
+            scrollbar-color: var(--accent1) transparent;
+        }
+
+        .output-box::-webkit-scrollbar { width: 4px; }
+        .output-box::-webkit-scrollbar-track { background: transparent; }
+        .output-box::-webkit-scrollbar-thumb {
+            background: var(--accent1);
+            border-radius: 4px;
+        }
+
+        /* Copy button */
+        .copy-btn {
+            margin-top: 12px;
+            padding: 9px 22px;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 50px;
+            color: var(--text-muted);
+            font-family: 'Syne', sans-serif;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover {
+            color: var(--text);
+            border-color: var(--accent1);
+        }
+
+        .copy-btn.copied {
+            color: var(--accent2);
+            border-color: var(--accent2);
+        }
+
+        /* Word counter */
+        .word-count {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 8px;
+            opacity: 0.7;
+        }
+
+        /* ══════════════════════════════════════════
+           ANIMATIONS
+        ══════════════════════════════════════════ */
+        @keyframes fadeDown {
+            from { opacity: 0; transform: translateY(-18px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(22px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 600px) {
+            .page { padding: 30px 16px 60px; }
+            .card { padding: 24px 18px; }
+            .output-box { height: 260px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ── Animated background ── -->
+    <div class="bg-canvas">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+        <div class="blob blob-4"></div>
+    </div>
+    <div class="bg-grid"></div>
+
+    <!-- ── Theme indicator pill ── -->
+    <div class="theme-pill">
+        <div class="theme-dot"></div>
+        <span id="themeLabel">Violet Night</span>
+        <div class="theme-dots-row" id="themeSwatches"></div>
+    </div>
+
+    <!-- ── Page content ── -->
+    <div class="page">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">✦ MailForge AI</div>
+            <a href="/logout" class="logout-btn">Logout</a>
+        </header>
+
+        <!-- Hero -->
+        <div class="hero">
+            <h1>Generate <span>Cold Emails</span><br>That Actually Convert</h1>
+            <p>Powered by AI · Tailored to your audience</p>
+        </div>
+
+        <!-- Form card -->
+        <div class="card">
+            <form method="POST">
+                <div class="field">
+                    <label>Recipient Role</label>
+                    <input type="text" name="recipient_role" placeholder="e.g. Head of Marketing, CTO..." required>
+                </div>
+                <div class="field">
+                    <label>Your Offer</label>
+                    <input type="text" name="offer" placeholder="e.g. AI-powered analytics platform..." required>
+                </div>
+                <div class="field">
+                    <label>Tone</label>
+                    <select name="tone">
+                        <option value="Professional">Professional</option>
+                        <option value="Friendly">Friendly</option>
+                        <option value="Confident">Confident</option>
+                    </select>
+                </div>
+                <button type="submit" class="generate-btn">
+                    <span>⚡ Generate Email</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Output section — only shown when email exists -->
+        {% if email_output %}
+        <div class="output-section">
+            <div class="output-label">Generated Email</div>
+            <div class="output-glow-wrapper">
+                <textarea class="output-box" id="emailOutput" readonly>{{ email_output }}</textarea>
+            </div>
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-top:10px;">
+                <p class="word-count" id="wordCount"></p>
+                <button class="copy-btn" id="copyBtn" onclick="copyEmail()">Copy to clipboard</button>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+
+    <script>
+        /* ══════════════════════════════════════════
+           AUTO-CHANGING THEMES
+        ══════════════════════════════════════════ */
+        const themes = [
+            { name: 'Violet Night', cls: '',            color: '#7c3aed' },
+            { name: 'Aurora',       cls: 'theme-aurora', color: '#34d399' },
+            { name: 'Crimson Fire', cls: 'theme-crimson',color: '#ef4444' },
+            { name: 'Deep Ocean',   cls: 'theme-ocean',  color: '#0ea5e9' },
+            { name: 'Forest',       cls: 'theme-forest', color: '#22c55e' },
+            { name: 'Candy',        cls: 'theme-candy',  color: '#e879f9' },
+        ];
+
+        const themeClasses = themes.map(t => t.cls).filter(Boolean);
+        let currentTheme = 0;
+
+        const body       = document.body;
+        const themeLabel = document.getElementById('themeLabel');
+        const swatchRow  = document.getElementById('themeSwatches');
+
+        // Build swatch dots
+        themes.forEach((t, i) => {
+            const d = document.createElement('div');
+            d.className = 'theme-swatch' + (i === 0 ? ' active' : '');
+            d.style.background = t.color;
+            swatchRow.appendChild(d);
+        });
+
+        function applyTheme(idx) {
+            body.classList.remove(...themeClasses);
+            if (themes[idx].cls) body.classList.add(themes[idx].cls);
+            themeLabel.textContent = themes[idx].name;
+
+            // Update swatches
+            document.querySelectorAll('.theme-swatch').forEach((el, i) => {
+                el.classList.toggle('active', i === idx);
+            });
+        }
+
+        function nextTheme() {
+            currentTheme = (currentTheme + 1) % themes.length;
+            applyTheme(currentTheme);
+        }
+
+        // Change theme every 6 seconds
+        setInterval(nextTheme, 6000);
+
+        /* ══════════════════════════════════════════
+           WORD COUNTER
+        ══════════════════════════════════════════ */
+        const outputBox = document.getElementById('emailOutput');
+        const wordCount = document.getElementById('wordCount');
+
+        if (outputBox && wordCount) {
+            function updateCount() {
+                const words = outputBox.value.trim().split(/\s+/).filter(Boolean).length;
+                wordCount.textContent = words + ' words';
+            }
+            updateCount();
+            outputBox.addEventListener('input', updateCount);
+        }
+
+        /* ══════════════════════════════════════════
+           COPY TO CLIPBOARD
+        ══════════════════════════════════════════ */
+        function copyEmail() {
+            if (!outputBox) return;
+            navigator.clipboard.writeText(outputBox.value).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.textContent = '✓ Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy to clipboard';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
